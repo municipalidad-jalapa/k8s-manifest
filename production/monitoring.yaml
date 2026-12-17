@@ -168,7 +168,8 @@ data:
             send_resolved: true
       - name: gps-email
         email_configs:
-          - to: 'lads.soluciones.tecnologicas@gmail.com'
+          # Correo de LADS y correo de recuperacion: los dos reciben el aviso.
+          - to: 'lads.soluciones.tecnologicas@gmail.com, evantejadaduarte@gmail.com'
             send_resolved: false
 ---
 apiVersion: apps/v1
