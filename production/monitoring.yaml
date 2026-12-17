@@ -44,14 +44,24 @@ data:
               description: "Prometheus no puede scrapear backend-api-buses en produccion desde hace 2+ minutos."
 
           - alert: TelemetriaDetenida
-            # 7am-8pm hora del contenedor (UTC). Ver nota de zona horaria en el Deployment.
-            expr: (hour() >= 7 and hour() < 20) and (time() - ecoruta_telemetria_ultima_recepcion_timestamp_seconds > 900)
-            for: 5m
+            # Revision a horas fijas: 11:00 y 18:00 de Guatemala. Si a esa hora
+            # el GPS lleva mas de 30 min sin mandar posiciones, avisa una vez.
+            # hour() y minute() de Prometheus son UTC (Guatemala = UTC-6):
+            # 11:00 GT = 17 UTC y 18:00 GT = 00 UTC. La ventana dura 15 min.
+            # "on()" es obligatorio: hour() no lleva etiquetas y sin el "and"
+            # nunca coincide (la version anterior no se podia disparar).
+            expr: |
+              (
+                (time() - ecoruta_telemetria_ultima_recepcion_timestamp_seconds > 1800)
+                or on() absent(ecoruta_telemetria_ultima_recepcion_timestamp_seconds)
+              )
+              and on() ((hour() == 17 or hour() == 0) and on() minute() < 15)
+            for: 2m
             labels:
               severity: warning
             annotations:
-              summary: "Dejo de llegar telemetria de los buses"
-              description: "No se recibe un lote de telemetria hace mas de 15 minutos durante horario de operacion (7am-8pm)."
+              summary: "El GPS del bus no tiene senal"
+              description: "En la revision de las 11:00 o las 18:00, el GPS lleva mas de 30 minutos sin mandar posiciones. Revisar que el bus este encendido y que el chip del GPS tenga saldo y datos."
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -65,12 +75,15 @@ spec:
       app: prometheus
   template:
     metadata:
+      annotations:
+        # Cambiar esta fecha cuando cambie su ConfigMap: el despliegue solo
+        # reinicia el pod si cambia la plantilla.
+        lads.com.gt/configuracion: "2026-12-16"
       labels:
         app: prometheus
     spec:
-      # Horario de operacion en hora de Guatemala (UTC-6): 7am-8pm local es
-      # 13:00-02:00 UTC. Mas simple fijar el contenedor a America/Guatemala
-      # para que la regla "hour() >= 7 and hour() < 20" sea directa.
+      # OJO: TZ solo cambia la hora de los logs. hour() y minute() en las
+      # reglas siempre son UTC; las alertas convierten la hora a mano.
       containers:
         - name: prometheus
           image: prom/prometheus:v2.55.1
@@ -138,6 +151,13 @@ data:
       group_wait: 30s
       group_interval: 5m
       repeat_interval: 3h
+      routes:
+        # El aviso del GPS sale una vez por revision (11:00 y 18:00) y sin
+        # correo de "resuelto": la alerta se apaga sola al cerrar la ventana,
+        # aunque siga sin senal, y ese correo confundiria.
+        - matchers: ['alertname="TelemetriaDetenida"']
+          receiver: gps-email
+          repeat_interval: 12h
 
     receivers:
       - name: equipo-email
@@ -146,6 +166,11 @@ data:
           # el Secret de la contraseña SMTP).
           - to: 'lads.soluciones.tecnologicas@gmail.com'
             send_resolved: true
+      - name: gps-email
+        email_configs:
+          # Correo de LADS y correo de recuperacion: los dos reciben el aviso.
+          - to: 'lads.soluciones.tecnologicas@gmail.com, evantejadaduarte@gmail.com'
+            send_resolved: false
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -159,6 +184,10 @@ spec:
       app: alertmanager
   template:
     metadata:
+      annotations:
+        # Cambiar esta fecha cuando cambie su ConfigMap: el despliegue solo
+        # reinicia el pod si cambia la plantilla.
+        lads.com.gt/configuracion: "2026-12-16"
       labels:
         app: alertmanager
     spec:
