@@ -19,6 +19,8 @@ metadata:
   name: firebase-auth
   namespace: production
   annotations:
+    # Redireccion temporal a la plataforma de LADS (a su pagina de inicio).
+    nginx.ingress.kubernetes.io/temporal-redirect: https://jalapa.lads.com.gt/
     nginx.ingress.kubernetes.io/backend-protocol: HTTPS
     nginx.ingress.kubernetes.io/upstream-vhost: mibus-jalapa.firebaseapp.com
     nginx.ingress.kubernetes.io/proxy-ssl-server-name: "on"

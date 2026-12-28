@@ -1,5 +1,10 @@
 # Ingress del dominio propio de PRODUCCION: mibusjalapa.lat (apex).
 #
+# Desde el corte a LADS, todo mibusjalapa.lat redirige (302) a
+# https://jalapa.lads.com.gt/ (pagina de inicio). Los backends quedan definidos
+# pero no reciben trafico; el certificado sigue renovandose para que la
+# redireccion funcione con HTTPS. gps.* y grafana.* no cambian.
+#
 # El apex mibusjalapa.lat es para produccion (rama main); el subdominio qa.*
 # es para QA. Front y API salen por el MISMO host, asi no hay CORS. El DNS
 # apunta mibusjalapa.lat -> IP publica del ingress-nginx de aks-buses-prod
@@ -11,6 +16,8 @@ metadata:
   name: dominio-propio-prod
   namespace: production
   annotations:
+    # Redireccion temporal a la plataforma de LADS (a su pagina de inicio).
+    nginx.ingress.kubernetes.io/temporal-redirect: https://jalapa.lads.com.gt/
     cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   ingressClassName: nginx
@@ -52,6 +59,8 @@ metadata:
   name: dominio-propio-prod-sse
   namespace: production
   annotations:
+    # Redireccion temporal a la plataforma de LADS (a su pagina de inicio).
+    nginx.ingress.kubernetes.io/temporal-redirect: https://jalapa.lads.com.gt/
     nginx.ingress.kubernetes.io/proxy-buffering: "off"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
