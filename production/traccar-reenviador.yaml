@@ -1,14 +1,16 @@
 # Reenviador de posiciones GPS (nginx con el modulo mirror).
 #
 # Traccar manda cada posicion aqui. El reenviador la entrega al backend de
-# PRODUCCION (respuesta que ve Traccar) y manda una COPIA al backend de QA por
-# la red interna del cluster. Si QA esta apagado o falla, la copia se pierde sin
-# afectar a produccion: QA ve el GPS siempre que prod este encendido.
+# PRODUCCION (respuesta que ve Traccar) y manda una COPIA al backend de QA y
+# otra a la plataforma de LADS (jalapa.lads.com.gt, namespace muni-jalapa) por
+# la red interna del cluster. Si una copia falla se pierde sin afectar a
+# produccion.
 #
 # Tokens: produccion usa el X-Traccar-Token que ya trae Traccar; la copia a QA
 # lo reemplaza por el token de QA (${TRACCAR_TOKEN_QA}, inyectado con envsubst
-# en desplegar-produccion.yml; nunca se versiona). Solo se sustituye esa
-# variable: las variables propias de nginx ($qa_host) quedan intactas.
+# en desplegar-produccion.yml; nunca se versiona) y la copia a LADS por el suyo
+# (${TRACCAR_TOKEN_LADS}, del secreto traccar-secret-lads). Solo se sustituyen
+# esas variables: las propias de nginx ($qa_host, $lads_host) quedan intactas.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -25,6 +27,7 @@ data:
 
       location = /posiciones {
         mirror /copia-qa;
+        mirror /copia-lads;
         mirror_request_body on;
         proxy_pass http://backend-api-buses.production.svc.cluster.local/api/v1/integraciones/traccar/posiciones;
         proxy_connect_timeout 5s;
@@ -36,6 +39,15 @@ data:
         set $qa_host backend-api-buses.qa.svc.cluster.local;
         proxy_pass http://$qa_host/api/v1/integraciones/traccar/posiciones;
         proxy_set_header X-Traccar-Token "${TRACCAR_TOKEN_QA}";
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 5s;
+      }
+
+      location = /copia-lads {
+        internal;
+        set $lads_host api.muni-jalapa.svc.cluster.local;
+        proxy_pass http://$lads_host/api/v1/integraciones/traccar/posiciones;
+        proxy_set_header X-Traccar-Token "${TRACCAR_TOKEN_LADS}";
         proxy_connect_timeout 2s;
         proxy_read_timeout 5s;
       }
