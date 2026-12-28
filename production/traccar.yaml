@@ -7,7 +7,7 @@
 # ---------- Configuracion ----------
 # Extiende la config por defecto de Traccar (todos los protocolos, gps103 en
 # 5001). registerUnknown apagado: solo se aceptan equipos ya dados de alta.
-# Para un GPS nuevo, crearlo antes en la consola (gps.mibusjalapa.lat) con su IMEI.
+# Para un GPS nuevo, crearlo antes en la consola (gps.lads.com.gt) con su IMEI.
 apiVersion: v1
 kind: ConfigMap
 metadata:

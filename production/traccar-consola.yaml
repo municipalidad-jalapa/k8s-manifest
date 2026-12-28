@@ -1,4 +1,5 @@
-# Consola web de Traccar con HTTPS en https://gps.mibusjalapa.lat
+# Consola web de Traccar con HTTPS en https://gps.lads.com.gt (nuevo) y
+# https://gps.mibusjalapa.lat (anterior, se retira despues).
 # El GPS sigue entrando por el puerto 5001 (Service traccar); la consola (8082)
 # solo se publica por aqui, con certificado, nunca en claro.
 apiVersion: v1
@@ -32,6 +33,35 @@ spec:
       secretName: gps-mibusjalapa-tls
   rules:
     - host: gps.mibusjalapa.lat
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: traccar-web
+                port:
+                  number: 8082
+---
+# Mismo servicio en el dominio de LADS. Ingress y certificado aparte para que
+# un fallo al emitirlo no afecte al de mibusjalapa.lat.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: traccar-consola-lads
+  namespace: production
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - gps.lads.com.gt
+      secretName: gps-lads-tls
+  rules:
+    - host: gps.lads.com.gt
       http:
         paths:
           - path: /
