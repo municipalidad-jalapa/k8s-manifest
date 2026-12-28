@@ -1,6 +1,6 @@
 # Observabilidad E2E (SCRUM-19 / Devops-96) — Grafana (panel) + Loki (retencion
 # de logs) + Promtail (recoleccion). Complementa Prometheus/Alertmanager que ya
-# existen. Namespace production. El panel se sirve en grafana.mibusjalapa.lat.
+# existen. Namespace production. El panel se sirve en grafana.lads.com.gt (y aun en grafana.mibusjalapa.lat).
 #
 # Requisitos: (1) el backend debe permitir el scrape de /actuator/prometheus
 # (cambio en SecurityConfig, ver commit aparte); (2) DNS A grafana -> 20.83.88.147.
@@ -197,7 +197,7 @@ spec:
             - { name: GF_SECURITY_ADMIN_USER, value: admin }
             - name: GF_SECURITY_ADMIN_PASSWORD
               valueFrom: { secretKeyRef: { name: grafana-admin, key: admin-password } }
-            - { name: GF_SERVER_ROOT_URL, value: "https://grafana.mibusjalapa.lat" }
+            - { name: GF_SERVER_ROOT_URL, value: "https://grafana.lads.com.gt" }
           volumeMounts:
             - { name: datasources, mountPath: /etc/grafana/provisioning/datasources }
             - { name: dash-provider, mountPath: /etc/grafana/provisioning/dashboards }
@@ -226,6 +226,22 @@ spec:
   tls: [{ hosts: [grafana.mibusjalapa.lat], secretName: grafana-mibusjalapa-tls }]
   rules:
     - host: grafana.mibusjalapa.lat
+      http:
+        paths:
+          - { path: /, pathType: Prefix, backend: { service: { name: grafana, port: { number: 3000 } } } }
+---
+# Grafana en el dominio de LADS (certificado aparte).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana-lads
+  namespace: production
+  annotations: { cert-manager.io/cluster-issuer: letsencrypt-prod }
+spec:
+  ingressClassName: nginx
+  tls: [{ hosts: [grafana.lads.com.gt], secretName: grafana-lads-tls }]
+  rules:
+    - host: grafana.lads.com.gt
       http:
         paths:
           - { path: /, pathType: Prefix, backend: { service: { name: grafana, port: { number: 3000 } } } }
